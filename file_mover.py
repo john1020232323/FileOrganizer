@@ -71,11 +71,11 @@ def move(new_path, source, choice):
                     finally:
                         file_stop_signal.set()
                         file_thread.join()
-                    moved.append({file.name: 'No Extension'} if suffix == "" else {file.name: categories[suffix]})
+                    moved.append({file.name: category})
                     break
 
                 num += 1
-                destination = new_path / "Organized" / category / f"{((file.stem).split("."))[0]}_{num}{suffix}"
+                destination = new_path / "Organized" / category / f"{file.stem}_{num}{file.suffix}"
     finally:
         global_stop_signal.set()
         global_thread.join()

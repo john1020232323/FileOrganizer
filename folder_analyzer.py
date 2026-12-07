@@ -23,8 +23,9 @@ def dir_details():
             if suffix in categories.keys():
                 files['supported'].append(sub.name)
                 continue
-            elif not suffix:
+            if not suffix:
                 files['no_extension'].append(sub.name)
+                continue
             files['unsupported'].append(sub.name)
     items = forloop_display(files)
     show_details(path, files, items)

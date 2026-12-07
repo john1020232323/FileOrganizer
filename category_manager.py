@@ -105,7 +105,7 @@ def delete():
             toDelete = input("ID to delete (q to exit): " ).strip()
             if toDelete == "q":
                 break
-            elif toDelete not in str(categories):
+            elif int(toDelete) not in categories:
                 raise ValueError("Error: ID not in the list")
         except ValueError as e:
             print(e)
