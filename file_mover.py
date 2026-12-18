@@ -5,6 +5,11 @@ import sys
 
 from category_manager import load
 from pathlib import Path
+from dataclasses import dataclass
+from typing import Callable
+
+@dataclass
+class
 
 def global_loading_screen(global_stop_signal):
     timed_out = not global_stop_signal.wait(timeout=5)
@@ -89,15 +94,20 @@ def result(moved, new_path):
         for k, v in item.items():
             print(f"{i}. {k} -> {v}")
 
-def destination(source, choice):
+def destination(
+        source: Path, 
+        choice: str, 
+        input_fn: Callable[[str], str] = input, 
+        print_fn: Callable[..., None] = print,
+        move_fn: Callable[[Path, Path, str], object] = move
+        ) -> bool:
     while True:
-        destination = input("\nDestination Path (q to exit): ").strip()
-        if destination == 'q':
-            break
-        new_path = Path(destination)
+        raw_destination = input_fn("\nDestination Path (q to exit): ").strip()
+        if raw_destination == 'q':
+            return False
+        new_path = Path(raw_destination)
         if not new_path.exists() or not new_path.is_dir():
-            print("Path/Directory does not exists")
+            print_fn("Path/Directory does not exists")
             continue
-        else:
-            move(new_path, source, choice)
-            return True
+        move_fn(new_path, source, choice)
+        return True
