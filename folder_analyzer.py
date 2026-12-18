@@ -1,94 +1,128 @@
 from category_manager import load
+from typing import Callable
+from dataclasses import dataclass, field
 from file_mover import destination
 from pathlib import Path
 
-def dir_details():
-    categories = load()
-    path = get_path()
-    if not path:
-        return
-    files = {
-        'numfiles': 0,
-        'unsupported': [],
-        'folders': [],
-        'supported': [],
-        'no_extension': [],
-    }
+@dataclass
+class MoveDecision:
+    organize_files: bool
+    move_no_ext: bool = False
+
+@dataclass
+class Files:
+    directory: Path
+    numfiles: int = 0
+    folders: list[str] = field(default_factory=list)
+    supported: list[str] = field(default_factory=list)
+    unsupported: list[str] = field(default_factory=list)
+    no_extension: list[str] = field(default_factory=list)
+
+def details(
+    path: Path,
+    categories: dict    
+) -> Files:
+    files = Files(directory = path)
     for sub in path.iterdir():
         suffix = "".join(sub.suffixes)
-        files['numfiles'] += 1
+        files.numfiles += 1
         if sub.is_dir():
-            files["folders"].append(sub.name)
+            files.folders.append(sub.name)
         elif sub.is_file():
             if suffix in categories.keys():
-                files['supported'].append(sub.name)
+                files.supported.append(sub.name)
                 continue
             if not suffix:
-                files['no_extension'].append(sub.name)
+                files.no_extension.append(sub.name)
                 continue
-            files['unsupported'].append(sub.name)
-    items = forloop_display(files)
-    show_details(path, files, items)
+            files.unsupported.append(sub.name)
+    return files
 
 
-def show_details(path, files, items):
+
+def show_details(files : Files, items : dict):
     print(f'''
     =====SUMMARY=====    
-    PATH: {path}
-    FILES/FOLDERS: {files['numfiles']}
+    PATH: {files.directory}
+    FILES/FOLDERS: {files.numfiles}
 
-    FOLDERS: {len(files['folders'])}
+    FOLDERS: {len(files.folders)}
     {items['folder'].strip()}
 
-    UNSUPPORTED FILES FOR MOVING: {len(files['unsupported'])}
+    UNSUPPORTED FILES FOR MOVING: {len(files.unsupported)}
     {items['unsupported'].strip()}
 
-    SUPPORTED FILES FOR MOVING: {len(files['supported'])}
+    SUPPORTED FILES FOR MOVING: {len(files.supported)}
     {items['supported'].strip()}
 
-    NO EXTENSION FILES: {len(files['no_extension'])}
+    NO EXTENSION FILES: {len(files.no_extension)}
     {items['no_extension'].strip()}
     ''')
-    check_if_move(path)
+    check_if_move(files.directory)
 
-def check_if_move(path):
+def check_if_move(
+        path : Path,
+        input_fn: Callable[[str], str]=input,
+        print_fn: Callable[..., None]=print,
+        move_fn: Callable[[Path, str], object] = destination
+    ) -> MoveDecision:
     while True:
-        choice = input("\nOrganize (Y/N)? ").strip().lower()
+        choice = input_fn("\nOrganize (Y/N)? ").strip().lower()
+        if choice == "n":
+            return MoveDecision(organize_files=False)
         if choice == "y":
-            choice2 = input("\nMove files with no extension (Y/N)? ").strip().lower()
+            choice2 = input_fn("\nMove files with no extension (Y/N)? ").strip().lower()
             if choice2 not in ['y', 'n']:
-                print("Invalid Input")
+                print_fn("Invalid Input")
                 continue
-            destination(path, choice2)
-            break
-        elif choice == "n":
-            break
-        else:
-            print("Invalid Input")
+            move_fn(path, choice2)
+            return MoveDecision(organize_files=True, move_no_ext=(choice2 == "y"))
+        print_fn("Invalid Input")
 
-def forloop_display(files):
+def forloop_display(files : Files) -> dict:
     items = {
         'folder': "",
         'unsupported': "",
         'supported': "",
         'no_extension': "",
         }
-    for i, folders in enumerate(files['folders'], 1):
+    for i, folders in enumerate(files.folders, 1):
         items['folder'] += f"    {i}. {folders}\n"
-    for i, unsupported in enumerate(files['unsupported'], 1):
+    for i, unsupported in enumerate(files.unsupported, 1):
         items['unsupported'] += f"    {i}. {unsupported}\n"
-    for i, supported in enumerate(files['supported'], 1):
+    for i, supported in enumerate(files.supported, 1):
         items['supported'] += f"    {i}. {supported}\n"
-    for i, noext in enumerate(files["no_extension"], 1):
+    for i, noext in enumerate(files.no_extension, 1):
         items['no_extension'] += f"    {i}. {noext}\n"
     return items
-    
-def get_path():
+
+def parse_path_input(raw: str, is_dir=Path.is_dir) -> tuple[str, Path | None]:
+    cleaned_string = raw.strip().lower()
+    if cleaned_string == "q":
+        return("quit", None)
+    candidate = Path(raw.strip())
+    if is_dir(candidate):
+        return("valid", candidate)
+    return("invalid", candidate)
+
+def prompt_for_path(input_fn = input, print_fn = print) -> Path | None:
     while True:
-        path = Path(input("PATH ('q' to exit): "))
-        if str(path).lower().strip() == "q":
-            return False
-        if path.is_dir():
-            return path
-        else:
-            print(path, "not found or is not a valid directory/path")
+        status, candidate = parse_path_input(input_fn("Path ('q' to exit): "))
+        if status == "quit":
+            return None
+        elif status == "valid":
+            return candidate
+        print_fn(f"{candidate} cannot be found or isnt a valid directory")
+
+def run_analysis_flow() -> None:
+    path = prompt_for_path()
+    if path is None:
+        return None
+
+    category = load()
+    files = details(path, category)
+    items = forloop_display(files)
+    show_details(files, items)
+
+    
+    
