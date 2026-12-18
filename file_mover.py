@@ -8,8 +8,6 @@ from pathlib import Path
 from dataclasses import dataclass
 from typing import Callable
 
-@dataclass
-class
 
 def global_loading_screen(global_stop_signal):
     timed_out = not global_stop_signal.wait(timeout=5)
@@ -35,14 +33,23 @@ def file_loading_screen(file_stop_signal, filename):
         sys.stdout.write("\r" + " " * 40 + "\r")
         sys.stdout.flush()
 
-def create_folder(path, choice):
-    categories = load()
-    for v in set(categories.values()):
+
+def folder_names(categories, choice) -> list:
+    names = []
+    if choice == "y":
+        names.append("No Extension")
+    for v in set(categories.values):
+        names.append(v)
+    return names
+
+
+def create_folder(path: Path, names: list) -> list:
+    created = []
+    for v in names:
         target = Path(path / "Organized" / v)
         target.mkdir(parents=True, exist_ok=True)
-    if choice == 'y':
-        target = Path(path / "Organized" / "No Extension")
-        target.mkdir(parents=True, exist_ok=True)
+        created.append(v)
+    return created
 
 
 def move(new_path, source, choice):
@@ -93,6 +100,7 @@ def result(moved, new_path):
     for i, item in enumerate(moved, 1):
         for k, v in item.items():
             print(f"{i}. {k} -> {v}")
+
 
 def destination(
         source: Path, 
