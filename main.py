@@ -1,7 +1,7 @@
 import category_manager
 
 from sys import exit
-from folder_analyzer import dir_details
+from folder_analyzer import run_analysis_flow
 
 def main():
     while True:
@@ -17,7 +17,7 @@ def main():
             match choice:
                 case 1:
                     print("\nTHIS OPTION LET'S YOU ANALYZE A FOLDER AND DECIDE WETHER TO ORGANIZE FILES")
-                    dir_details()
+                    run_analysis_flow()
                 case 2:
                     print("\nMANAGE EXTENSIONS")
                     category_manager.menu()
