@@ -4,10 +4,12 @@ from dataclasses import dataclass, field
 from file_mover import destination
 from pathlib import Path
 
+
 @dataclass
 class MoveDecision:
     organize_files: bool
     move_no_ext: bool = False
+
 
 @dataclass
 class Files:
@@ -17,6 +19,7 @@ class Files:
     supported: list[str] = field(default_factory=list)
     unsupported: list[str] = field(default_factory=list)
     no_extension: list[str] = field(default_factory=list)
+
 
 def details(
     path: Path,
@@ -39,7 +42,6 @@ def details(
     return files
 
 
-
 def show_details(files : Files, items : dict):
     print(f'''
     =====SUMMARY=====    
@@ -60,6 +62,7 @@ def show_details(files : Files, items : dict):
     ''')
     check_if_move(files.directory)
 
+
 def check_if_move(
         path : Path,
         input_fn: Callable[[str], str]=input,
@@ -79,6 +82,7 @@ def check_if_move(
             return MoveDecision(organize_files=True, move_no_ext=(choice2 == "y"))
         print_fn("Invalid Input")
 
+
 def forloop_display(files : Files) -> dict:
     items = {
         'folder': "",
@@ -96,6 +100,7 @@ def forloop_display(files : Files) -> dict:
         items['no_extension'] += f"    {i}. {noext}\n"
     return items
 
+
 def parse_path_input(raw: str, is_dir=Path.is_dir) -> tuple[str, Path | None]:
     cleaned_string = raw.strip().lower()
     if cleaned_string == "q":
@@ -105,6 +110,7 @@ def parse_path_input(raw: str, is_dir=Path.is_dir) -> tuple[str, Path | None]:
         return("valid", candidate)
     return("invalid", candidate)
 
+
 def prompt_for_path(input_fn = input, print_fn = print) -> Path | None:
     while True:
         status, candidate = parse_path_input(input_fn("Path ('q' to exit): "))
@@ -113,6 +119,7 @@ def prompt_for_path(input_fn = input, print_fn = print) -> Path | None:
         elif status == "valid":
             return candidate
         print_fn(f"{candidate} cannot be found or isnt a valid directory")
+
 
 def run_analysis_flow() -> None:
     path = prompt_for_path()
