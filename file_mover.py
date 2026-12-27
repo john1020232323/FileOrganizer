@@ -6,7 +6,7 @@ import sys
 from category_manager import load
 from pathlib import Path
 from dataclasses import dataclass
-from typing import Callable
+from typing import Callable, Iterable
 
 
 def global_loading_screen(global_stop_signal):
@@ -52,26 +52,35 @@ def create_folder(path: Path, names: list) -> list:
     return created
 
 
-def move(new_path, source, choice):
-    categories = load()
-    create_folder(new_path, choice)
+def move(
+        new_path : Path, 
+        source : Path, 
+        choice : str,
+        categories : dict,
+        print_fn : Callable[..., None] = print,
+        create_folder_fn : Callable[[Path, str], list] = create_folder,
+        iter_fn : Callable[[Path], Iterable[Path]] = Path.iterdir,
+        move_fn : Callable[[Path, Path], object] = shutil.move,
+        ) -> bool | tuple[list[dict[str,str]], Path]:
+    create_folder_fn(new_path, choice)
     moved = []
 
     global_stop_signal = threading.Event()
     global_thread = threading.Thread(target=global_loading_screen, args=(global_stop_signal,))
     global_thread.start()
     try:
-        for file in source.iterdir():
+        for file in iter_fn(source):
             if not file.is_file():
                 continue
 
             suffix = "".join(file.suffixes)
+            base_name = file.name.removesuffix(suffix) if suffix else file.name
+            category = "No Extension" if suffix == "" and choice == "y" else categories.get(suffix, "Unknown")
             if suffix not in categories and (suffix != "" or choice == "n"):
                 continue    
             num = 1
 
             while True:
-                category = "No Extension" if suffix == "" and choice == "y" else categories.get(suffix, "Unknown")
                 if num == 1:
                     destination = new_path / "Organized" / category / file.name
                 if not destination.resolve().exists():
@@ -79,23 +88,26 @@ def move(new_path, source, choice):
                     file_thread = threading.Thread(target=file_loading_screen, args=(file_stop_signal, file.name))
                     file_thread.start()
                     try:
-                        shutil.move(file.resolve(), destination.resolve())
+                        move_fn(file.resolve(), destination.resolve())
+                    except FileNotFoundError:
+                        print_fn("Error: File not found")
+                    else:
+                        moved.append({file.name: category})
                     finally:
                         file_stop_signal.set()
                         file_thread.join()
-                    moved.append({file.name: category})
                     break
-
                 num += 1
-                destination = new_path / "Organized" / category / f"{file.stem}_{num}{file.suffix}"
+                destination = new_path / "Organized" / category / f"{base_name}_{num}{suffix}"
     finally:
         global_stop_signal.set()
         global_thread.join()
+    if not moved:
+        return False
+    return moved, new_path
 
-    result(moved, new_path)
 
-
-def result(moved, new_path):
+def result(moved: list, new_path: Path):
     print(f"\nDestination path: {new_path}")
     for i, item in enumerate(moved, 1):
         for k, v in item.items():
@@ -103,12 +115,9 @@ def result(moved, new_path):
 
 
 def destination(
-        source: Path, 
-        choice: str, 
         input_fn: Callable[[str], str] = input, 
         print_fn: Callable[..., None] = print,
-        move_fn: Callable[[Path, Path, str], object] = move
-        ) -> bool:
+        ) -> Path | bool:
     while True:
         raw_destination = input_fn("\nDestination Path (q to exit): ").strip()
         if raw_destination == 'q':
@@ -117,5 +126,4 @@ def destination(
         if not new_path.exists() or not new_path.is_dir():
             print_fn("Path/Directory does not exists")
             continue
-        move_fn(new_path, source, choice)
-        return True
+        return new_path

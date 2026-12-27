@@ -78,7 +78,6 @@ def check_if_move(
             if choice2 not in ['y', 'n']:
                 print_fn("Invalid Input")
                 continue
-            move_fn(path, choice2)
             return MoveDecision(organize_files=True, move_no_ext=(choice2 == "y"))
         print_fn("Invalid Input")
 
