@@ -3,6 +3,7 @@ from typing import Callable
 from dataclasses import dataclass, field
 from file_mover import destination
 from pathlib import Path
+import file_mover
 
 
 @dataclass
@@ -42,7 +43,7 @@ def details(
     return files
 
 
-def show_details(files : Files, items : dict):
+def show_details(files : Files, items : dict) -> Path:
     print(f'''
     =====SUMMARY=====    
     PATH: {files.directory}
@@ -60,11 +61,10 @@ def show_details(files : Files, items : dict):
     NO EXTENSION FILES: {len(files.no_extension)}
     {items['no_extension'].strip()}
     ''')
-    check_if_move(files.directory)
+    return files.directory
 
 
 def check_if_move(
-        path : Path,
         input_fn: Callable[[str], str]=input,
         print_fn: Callable[..., None]=print,
         move_fn: Callable[[Path, str], object] = destination
@@ -120,15 +120,26 @@ def prompt_for_path(input_fn = input, print_fn = print) -> Path | None:
         print_fn(f"{candidate} cannot be found or isnt a valid directory")
 
 
-def run_analysis_flow() -> None:
+def run_analysis_flow() -> bool:
     path = prompt_for_path()
     if path is None:
         return None
 
-    category = load()
-    files = details(path, category)
+    categories = load()
+    files = details(path, categories)
     items = forloop_display(files)
-    show_details(files, items)
-
+    path = show_details(files, items)
+    decision = check_if_move()
+    if decision.organize_files == True:
+        dest = file_mover.destination()
+        if dest:
+            move_result = file_mover.move(dest, path, decision.move_no_ext, categories)
+            if isinstance(move_result, tuple):
+                moved, new_path = move_result
+                file_mover.result(moved, new_path)
+                return True
+            elif isinstance(move_result, bool):
+                print("Nothing has been moved")
+    return False
     
     

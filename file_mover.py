@@ -33,8 +33,8 @@ def file_loading_screen(file_stop_signal, filename):
         sys.stdout.write("\r" + " " * 40 + "\r")
         sys.stdout.flush()
 
-
-def folder_names(categories, choice) -> list:
+                                    #choice is from MoveDecision of folder_analyzer.py
+def folder_names(categories : dict, choice : bool) -> list:
     names = []
     if choice == "y":
         names.append("No Extension")
@@ -55,14 +55,15 @@ def create_folder(path: Path, names: list) -> list:
 def move(
         new_path : Path, 
         source : Path, 
-        choice : str,
+        choice : bool, #From MoveDecision of folder_analyzer.py
         categories : dict,
         print_fn : Callable[..., None] = print,
         create_folder_fn : Callable[[Path, str], list] = create_folder,
         iter_fn : Callable[[Path], Iterable[Path]] = Path.iterdir,
         move_fn : Callable[[Path, Path], object] = shutil.move,
         ) -> bool | tuple[list[dict[str,str]], Path]:
-    create_folder_fn(new_path, choice)
+    names = folder_names(categories, choice)
+    create_folder_fn(new_path, names)
     moved = []
 
     global_stop_signal = threading.Event()
@@ -107,7 +108,7 @@ def move(
     return moved, new_path
 
 
-def result(moved: list, new_path: Path):
+def result(moved: list, new_path: Path) -> None:
     print(f"\nDestination path: {new_path}")
     for i, item in enumerate(moved, 1):
         for k, v in item.items():
