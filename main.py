@@ -8,10 +8,14 @@ from create_database import create_tables
 def main():
     while True:
         try:
+            cont = True
             try:
                 create_tables()
             except sqlite3.Error as e:
-                print(e)
+                print(f"WARNING: DATABASE ERROR: {e}")
+                cont = False
+            if cont == False:
+                return False
             choice = menu()
 
             if choice == 3:

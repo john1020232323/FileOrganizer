@@ -71,7 +71,7 @@ def move(
         iter_fn : Callable[[Path], Iterable[Path]] = Path.iterdir,
         move_fn : Callable[[Path, Path], object] = shutil.move,
         ) -> bool | tuple[list[dict[str,str]], Path]:
-    names = folder_names(categories, choice)
+    names = folder_names(categories, choice, source)
     create_folder_fn(new_path, names)
     moved = []
 

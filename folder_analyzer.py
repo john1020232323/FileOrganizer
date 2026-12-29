@@ -7,6 +7,9 @@ from dataclasses import dataclass, field
 from file_mover import destination
 from pathlib import Path
 
+BASE_DIR = Path(__file__).resolve().parent
+database = BASE_DIR / "categories.db"
+
 
 @dataclass
 class MoveDecision:
@@ -128,7 +131,8 @@ def run_analysis_flow() -> bool:
         return None
 
     try:
-        categories = load()
+        with sqlite3.Connection(database) as conn:
+            categories = load(conn)
     except sqlite3.Error as e:
         print(e)
         return False

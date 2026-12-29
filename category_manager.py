@@ -42,7 +42,7 @@ def display(
 
 def validate_ext(
     ext : str,
-    extensions : dict, 
+    extensions : dict[str,str], 
     print_fn : Callable[..., None] = print,
     ) -> bool:
     if re.findall(r"^(?:[\w-]+\.?)+$", ext):
@@ -58,59 +58,58 @@ def validate_ext(
 
 
 def add(
+    categories : dict[str,str],
     input_fn : Callable[[str], object] = input,
     validate_fn : Callable[[str, dict], bool] = validate_ext
-    ) -> tuple[str, str]:
+    ) -> dict[str, str]:
+    extension_pair = {}
     while True:
-        try:
-            ext = input_fn("\nExtension (q to exit): ").strip()
-            if ext == "q":
-                return False
-            if validate_fn:
-                folder = input("Folder: ").title().strip()
-            else:
-                continue
-        except ValueError as e:
-            print(e)
+        ext = input_fn("\nExtension (q to exit): ").strip()
+        if ext == "q" or ext == "Q":
+            break
+        elif validate_fn(ext, categories):
+            folder = input("Folder: ").title().strip()
+            extension_pair[ext] = folder
         else:
-            return ext, folder
+            continue
+    return extension_pair
         #Points to save and display
 
 
 def save(
-    suffix : str,
-    category : str, 
+    to_add : dict[str, str], 
     conn : sqlite3.Connection,
     categories : dict[str, str],
     ) -> int:
 
-    target = category.lower()
+    # target = category.lower()
     with conn:
         conn.execute("PRAGMA foreign_keys = ON")
-        if any(v.lower() == target for v in categories.values()):
-            folder_id = conn.execute(
-            """
-            SELECT id FROM categories
-            WHERE LOWER(name) = LOWER(?)
-            """, (category,)).fetchone()
-            if folder_id is None:
-                raise LookupError(f"Category {category!r} missing from database")
-            category_id = int(folder_id[0])
-        else:
-            cur = conn.execute(
-            """
-            INSERT INTO categories(name)
-            VALUES(?)
-            """, (category,),)
-            category_id = int(cur.lastrowid)
+        for suf, cat in to_add.items():
+            if any(v.lower() == cat.lower() for v in categories.values()):
+                folder_id = conn.execute(
+                """
+                SELECT id FROM categories
+                WHERE LOWER(name) = LOWER(?)
+                """, (cat,)).fetchone()
+                if folder_id is None:
+                    raise LookupError(f"Category {cat!r} missing from database")
+                category_id = int(folder_id[0])
+            else:
+                cur = conn.execute(
+                """
+                INSERT INTO categories(name)
+                VALUES(?)
+                """, (cat,),)
+                category_id = int(cur.lastrowid)
 
-        conn.execute(
-        """
-        INSERT INTO suffixes(suffix, category_id)
-        VALUES(?, ?)
-        ON CONFLICT(suffix) DO UPDATE SET category_id = excluded.category_id
-        """, (suffix, category_id))
-    return category_id
+            conn.execute(
+            """
+            INSERT INTO suffixes(suffix, category_id)
+            VALUES(?, ?)
+            ON CONFLICT(suffix) DO UPDATE SET category_id = excluded.category_id
+            """, (suf, category_id))
+    # return category_id
 
 
 def delete():
@@ -135,11 +134,10 @@ def delete():
 
 def run_category_flow():
     with sqlite3.Connection(database) as conn:
-        categories = load(conn)
-        cont = display(categories)
-        if not cont:
-            return False
+        
         while True:
+            categories = load(conn)
+            display(categories)
             print("""
     1. Add
     2. Delete
@@ -155,11 +153,11 @@ def run_category_flow():
                 print(e)
             else:
                 if int(choice) == 1:
-                    if not add():
+                    ext = add(categories)
+                    if ext == []:
                         continue
-                    ext, folder = add()
                     try:
-                        save(ext, folder, conn)
+                        save(ext, conn, categories)
                     except sqlite3.Error as e:
                         print(e)
                 elif int(choice) == 2:
