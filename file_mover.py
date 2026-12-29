@@ -36,7 +36,8 @@ def file_loading_screen(file_stop_signal, filename):
                                     
 def folder_names(
     categories : dict[str, str], 
-    choice : bool, source : Path, #choice is from MoveDecision of folder_analyzer.py
+    choice : bool, #choice is from MoveDecision of folder_analyzer.py
+    source : Path, 
     iter_fn : Callable[[Path], Iterable[Path]] = Path.iterdir
 ) -> set[str]:
     names = []
