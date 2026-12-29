@@ -33,17 +33,25 @@ def file_loading_screen(file_stop_signal, filename):
         sys.stdout.write("\r" + " " * 40 + "\r")
         sys.stdout.flush()
 
-                                    #choice is from MoveDecision of folder_analyzer.py
-def folder_names(categories : dict, choice : bool) -> list:
+                                    
+def folder_names(
+    categories : dict[str, str], 
+    choice : bool, source : Path, #choice is from MoveDecision of folder_analyzer.py
+    iter_fn : Callable[[Path], Iterable[Path]] = Path.iterdir
+) -> set[str]:
     names = []
-    if choice == "y":
-        names.append("No Extension")
-    for v in set(categories.values):
-        names.append(v)
-    return names
+    for file_name in iter_fn(source):
+        if not file_name.is_file():
+            continue
+        suffix = "".join(file_name.suffixes).lower()
+        if choice and suffix == "":
+            names.append("No Extension")
+        elif suffix in categories:
+            names.append(categories[suffix])
+    return set(names)
 
 
-def create_folder(path: Path, names: list) -> list:
+def create_folder(path: Path, names: set) -> list:
     created = []
     for v in names:
         target = Path(path / "Organized" / v)
@@ -76,7 +84,7 @@ def move(
 
             suffix = "".join(file.suffixes)
             base_name = file.name.removesuffix(suffix) if suffix else file.name
-            category = "No Extension" if suffix == "" and choice == "y" else categories.get(suffix, "Unknown")
+            category = "No Extension" if suffix == "" and choice == True else categories.get(suffix, "Unknown")
             if suffix not in categories and (suffix != "" or choice == "n"):
                 continue    
             num = 1
