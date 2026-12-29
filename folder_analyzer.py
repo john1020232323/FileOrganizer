@@ -1,9 +1,11 @@
+import file_mover
+import sqlite3
+
 from category_manager import load
 from typing import Callable
 from dataclasses import dataclass, field
 from file_mover import destination
 from pathlib import Path
-import file_mover
 
 
 @dataclass
@@ -125,7 +127,12 @@ def run_analysis_flow() -> bool:
     if path is None:
         return None
 
-    categories = load()
+    try:
+        categories = load()
+    except sqlite3.Error as e:
+        print(e)
+        return False
+
     files = details(path, categories)
     items = forloop_display(files)
     path = show_details(files, items)

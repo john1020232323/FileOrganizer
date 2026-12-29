@@ -1,11 +1,17 @@
 import category_manager
+import sqlite3
 
 from sys import exit
 from folder_analyzer import run_analysis_flow
+from create_database import create_tables
 
 def main():
     while True:
         try:
+            try:
+                create_tables()
+            except sqlite3.Error as e:
+                print(e)
             choice = menu()
 
             if choice == 3:

@@ -29,43 +29,16 @@ def load(conn : sqlite3.Connection) -> dict[str, str]:
 def display(
     categories : dict[str, str], 
     print_fn : Callable[..., None] = print
-    ) -> None:
-    print_fn("\nCATEGORIES AND FOLDER:")
-    for i, (k, v) in enumerate(categories.items(), 1):
-        print(f'{i}. {k} ---> {v}')
-
-
-def menu(
-    categories : dict[str, str], 
-    print_fn : Callable[..., None] = print,
-    display_fn: Callable[[dict[str, str]], None] = display
-    ) -> None:
-    while True:
-        if not categories:
-            print_fn("\nNo extensions added yet")
-            break
-        else:
-            display_fn(categories)
-            if not confirm():
-                break
-
-def add(
-    input_fn : Callable[[str], None] = input,
-    ) -> tuple[str, str]:
-    while True:
-        try:
-            ext = input("\nExtension (q to exit): ").strip()
-            if ext == "q":
-                return False
-            if validate_ext:
-                folder = input("Folder: ").title().strip()
-            else:
-                continue
-        except ValueError as e:
-            print(e)
-        else:
-            return ext, folder
-        #Points to save and display
+    ) -> bool:
+    if not categories:
+        print_fn("\nNo extensions added yet")
+        return False
+    else:
+        print_fn("\nCATEGORIES AND FOLDER:")
+        for i, (k, v) in enumerate(categories.items(), 1):
+            print_fn(f'{i}. {k} ---> {v}')
+    return True
+    
 
 def validate_ext(
     ext : str,
@@ -82,6 +55,27 @@ def validate_ext(
         print_fn(f"{ext} already in the list, delete existing if you want to update")
         return False
     return True
+
+
+def add(
+    input_fn : Callable[[str], object] = input,
+    validate_fn : Callable[[str, dict], bool] = validate_ext
+    ) -> tuple[str, str]:
+    while True:
+        try:
+            ext = input_fn("\nExtension (q to exit): ").strip()
+            if ext == "q":
+                return False
+            if validate_fn:
+                folder = input("Folder: ").title().strip()
+            else:
+                continue
+        except ValueError as e:
+            print(e)
+        else:
+            return ext, folder
+        #Points to save and display
+
 
 def save(
     suffix : str,
@@ -119,42 +113,6 @@ def save(
     return category_id
 
 
-def confirm():
-    action = choose_action()
-    if not action:
-        return False
-    else:
-        while True:
-            choice = input(f"{action.__name__.title()} extension (Y/N)? ").lower().strip()
-            if choice == 'y':
-                action()
-                return True
-            elif choice == "n":
-                break
-            else:
-                print("Must be Y or N")
-
-def choose_action():
-    while True:
-        print("""
-1. Add
-2. Delete
-3. Exit
-""")    
-        try:
-            choice = input("Choice: ").strip()
-            if choice not in ['1', '2', '3']:
-                raise ValueError("Must be 1, 2, and 3")
-            if choice == '3':
-                return False
-        except ValueError as e:
-            print(e)
-        else:
-            if int(choice) == 1:
-                return add
-            else:
-                return delete
-
 def delete():
     if not load():
         print("No extensions added yet")
@@ -174,11 +132,38 @@ def delete():
             save(new_categories)
             display()
 
-def run_category_flow():
-    pass
-    categories = load()
-    menu(categories)
 
+def run_category_flow():
+    with sqlite3.Connection(database) as conn:
+        categories = load(conn)
+        cont = display(categories)
+        if not cont:
+            return False
+        while True:
+            print("""
+    1. Add
+    2. Delete
+    3. Exit
+    """)    
+            try:
+                choice = input("Choice: ").strip()
+                if choice not in ['1', '2', '3']:
+                    raise ValueError("Must be 1, 2, and 3")
+                if choice == '3':
+                    return False
+            except ValueError as e:
+                print(e)
+            else:
+                if int(choice) == 1:
+                    if not add():
+                        continue
+                    ext, folder = add()
+                    try:
+                        save(ext, folder, conn)
+                    except sqlite3.Error as e:
+                        print(e)
+                elif int(choice) == 2:
+                    delete()
 
 
 #Fix return of save
