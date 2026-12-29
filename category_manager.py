@@ -1,63 +1,123 @@
 import re
+import sqlite3
 import csv
 
-def load():
-    try:
-        with open('category.csv', 'r') as file:
-            reader = csv.DictReader(file)
-            categories = {row['extension']: row['category'] for row in reader if row['extension'] and row['category']}
-            return categories
-    except FileNotFoundError:
-        return {}
+from pathlib import Path
+from typing import Callable
 
-def display():
-    categories = load()
-    print("\nCATEGORIES AND FOLDER:")
+BASE_DIR = Path(__file__).resolve().parent
+database = BASE_DIR / "categories.db"
+
+
+def load(conn : sqlite3.Connection) -> dict[str, str]:
+    previous_factory = conn.row_factory
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+        """
+        SELECT s.suffix, c.name AS category
+        FROM suffixes as s
+        JOIN categories as c
+            ON s.category_id = c.id;
+        """
+        ).fetchall()
+    finally:
+        conn.row_factory = previous_factory
+    return {row["suffix"] : row["category"] for row in rows}
+
+
+def display(
+    categories : dict[str, str], 
+    print_fn : Callable[..., None] = print
+    ) -> None:
+    print_fn("\nCATEGORIES AND FOLDER:")
     for i, (k, v) in enumerate(categories.items(), 1):
         print(f'{i}. {k} ---> {v}')
 
-def menu():
+
+def menu(
+    categories : dict[str, str], 
+    print_fn : Callable[..., None] = print,
+    display_fn: Callable[[dict[str, str]], None] = display
+    ) -> None:
     while True:
-        categories = load()
         if not categories:
-            print("\nNo extensions added yet")
+            print_fn("\nNo extensions added yet")
             break
         else:
-            display()
+            display_fn(categories)
             if not confirm():
                 break
 
-def add():
-    categories = load()
+def add(
+    input_fn : Callable[[str], None] = input,
+    ) -> tuple[str, str]:
     while True:
         try:
             ext = input("\nExtension (q to exit): ").strip()
             if ext == "q":
-                break
-            validate_ext(ext)
-            folder = input("Folder: ").title().strip()
+                return False
+            if validate_ext:
+                folder = input("Folder: ").title().strip()
+            else:
+                continue
         except ValueError as e:
             print(e)
         else:
-            categories[ext] = folder
-            save(categories)
-            display()
+            return ext, folder
+        #Points to save and display
 
-def validate_ext(ext):
+def validate_ext(
+    ext : str,
+    extensions : dict, 
+    print_fn : Callable[..., None] = print,
+    ) -> bool:
     if re.findall(r"^(?:[\w-]+\.?)+$", ext):
-        raise ValueError("Must start with a dot")
+        print_fn("Must start with a dot")
+        return False
     elif not re.findall(r"^(?:\.[\w-]+)+$", ext):
-        raise ValueError("Contains weird characters or combinations")
-    if ext in load().keys():
-        raise ValueError(f"{ext} already in the list")
+        print_fn("Contains weird characters or combinations")
+        return False
+    if ext in extensions.keys():
+        print_fn(f"{ext} already in the list, delete existing if you want to update")
+        return False
+    return True
 
-def save(categories):
-    ext = [{'extension': k, 'category': v} for k, v in categories.items()]
-    with open('category.csv', 'w', newline='') as file:
-        writer = csv.DictWriter(file, fieldnames=['extension', 'category'])
-        writer.writeheader()
-        writer.writerows(ext)
-    print("Saved successfully")
+def save(
+    suffix : str,
+    category : str, 
+    conn : sqlite3.Connection,
+    categories : dict[str, str],
+    ) -> int:
+
+    target = category.lower()
+    with conn:
+        conn.execute("PRAGMA foreign_keys = ON")
+        if any(v.lower() == target for v in categories.values()):
+            folder_id = conn.execute(
+            """
+            SELECT id FROM categories
+            WHERE LOWER(name) = LOWER(?)
+            """, (category,)).fetchone()
+            if folder_id is None:
+                raise LookupError(f"Category {category!r} missing from database")
+            category_id = int(folder_id[0])
+        else:
+            cur = conn.execute(
+            """
+            INSERT INTO categories(name)
+            VALUES(?)
+            """, (category,),)
+            category_id = int(cur.lastrowid)
+
+        conn.execute(
+        """
+        INSERT INTO suffixes(suffix, category_id)
+        VALUES(?, ?)
+        ON CONFLICT(suffix) DO UPDATE SET category_id = excluded.category_id
+        """, (suffix, category_id))
+    return category_id
+
 
 def confirm():
     action = choose_action()
@@ -113,3 +173,13 @@ def delete():
             new_categories = {ky: vl for k, v in categories.items() if k != int(toDelete) for ky, vl in v.items()}
             save(new_categories)
             display()
+
+def run_category_flow():
+    pass
+    categories = load()
+    menu(categories)
+
+
+
+#Fix return of save
+#Implement update in the future for fun

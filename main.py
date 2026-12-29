@@ -20,7 +20,7 @@ def main():
                     run_analysis_flow()
                 case 2:
                     print("\nMANAGE EXTENSIONS")
-                    category_manager.menu()
+                    category_manager.run_category_flow()
                 case _:
                     print("Invalid input, must be numbers from 1 to 3 only.")
 
