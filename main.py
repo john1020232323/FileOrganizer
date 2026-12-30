@@ -8,19 +8,15 @@ from create_database import create_tables
 def main():
     while True:
         try:
-            cont = True
-            try:
-                create_tables()
-            except sqlite3.Error as e:
-                print(f"WARNING: DATABASE ERROR: {e}")
-                cont = False
-            if cont == False:
-                return False
+            create_tables()
             choice = menu()
 
             if choice == 3:
-                exit("Exiting program. Goodbye <3")
-
+                print("Exiting program. Goodbye <3")
+                exit(0)
+        except sqlite3.Error as e:
+            print(f"\nWARNING: DATABASE ERROR: {e}")
+            return
         except ValueError as e:
             print(f"\n[Invalid input] {e}")
         else:
@@ -31,11 +27,9 @@ def main():
                 case 2:
                     print("\nMANAGE EXTENSIONS")
                     category_manager.run_category_flow()
-                case _:
-                    print("Invalid input, must be numbers from 1 to 3 only.")
 
 
-def menu():
+def menu() -> int:
     print(f"""
 ===FILE ORGANIZER===
 1. Analyze Folder
@@ -47,7 +41,7 @@ def menu():
         raise ValueError("Please enter a valid number (digits only).")
 
     choice = int(user_input)
-    if choice not in [1,2,3]:
+    if choice not in (1,2,3):
         raise ValueError("Please choose a number from 1 to 3.")
     
     return choice
