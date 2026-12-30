@@ -6,7 +6,7 @@ A CLI utility in Python for managing file-extension-to-folder mappings, allowing
 
 - All core features are working
 - Just have to clean up code and test bugs and errors
-- Maybe add update in the future and make this into a CLI executable
+- Maybe add update extension in the future
 
 ## Project Layout
 
