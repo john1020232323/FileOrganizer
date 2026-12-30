@@ -9,3 +9,12 @@ categories.db
 
 # MyPy cache
 .mypy_cache/
+
+# Build dir
+build/
+
+# Exe Folder
+dist/
+
+# Spec file
+*.spec
