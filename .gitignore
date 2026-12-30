@@ -4,8 +4,8 @@ __pycache__/
 # Local testing folder
 Test_Folder/
 
-# User-specific categories
-category.csv
-
-#My database
+# SQLite3 Database
 categories.db
+
+# MyPy cache
+.mypy_cache/

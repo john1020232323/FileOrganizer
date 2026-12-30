@@ -42,22 +42,25 @@ def display(
 
 def validate_ext(
     ext : str,
-    extensions : dict[str,str], 
+    categories : dict[str,str],
+    condition : bool = False,
     print_fn : Callable[..., None] = print,
     ) -> bool:
     if re.findall(r"^(?:[\w-]+\.?)+$", ext):
         print_fn("Must start with a dot")
         return False
     elif not re.findall(r"^(?:\.[\w-]+)+$", ext):
-        print_fn("Contains weird characters or combinations")
+        print_fn("Contains weird characters or combinations.")
         return False
-    if ext in extensions.keys():
-        print_fn(f"{ext} already in the list, delete existing if you want to update")
+    if ext in categories.keys() and condition == False:
+        print_fn(f"{ext} already in the list, delete existing if you want to update.")
         return False
+    elif ext not in categories.keys() and condition == True:
+        print_fn(f"{ext} does not exist, cannot delete.")
     return True
 
 
-def add(
+def to_add(
     categories : dict[str,str],
     input_fn : Callable[[str], object] = input,
     validate_fn : Callable[[str, dict], bool] = validate_ext
@@ -73,7 +76,6 @@ def add(
         else:
             continue
     return extension_pair
-        #Points to save and display
 
 
 def save(
@@ -109,27 +111,41 @@ def save(
             VALUES(?, ?)
             ON CONFLICT(suffix) DO UPDATE SET category_id = excluded.category_id
             """, (suf, category_id))
-    # return category_id
+    return category_id
 
 
-def delete():
-    if not load():
-        print("No extensions added yet")
-        return 
+def to_delete(
+    categories : dict[str,str],
+    input_fn : Callable[[str], object] = input,
+    validate_fn : Callable[[str, dict], bool] = validate_ext
+    ) -> list[str]:
+    extension_delete = []
     while True:
-        categories = {i: {k: v} for i, (k, v) in enumerate(load().items(), 1)}
-        try:
-            toDelete = input("ID to delete (q to exit): " ).strip()
-            if toDelete == "q":
-                break
-            elif int(toDelete) not in categories:
-                raise ValueError("Error: ID not in the list")
-        except ValueError as e:
-            print(e)
+        ext = input_fn("\nExtensions to delete(q to exit, type the name): ").strip()
+        if ext == "q" or ext == "Q":
+            break
+        elif validate_fn(ext, categories, True):
+            extension_delete.append(ext)
         else:
-            new_categories = {ky: vl for k, v in categories.items() if k != int(toDelete) for ky, vl in v.items()}
-            save(new_categories)
-            display()
+            continue
+    return extension_delete
+
+
+def delete(
+    categories: dict[str, str],
+    to_delete: list[str],
+    conn: sqlite3.Connection,
+    ) -> int:
+    with conn: 
+        for ext in to_delete:
+            if ext in categories.keys():
+                row = conn.execute(
+                """
+                DELETE FROM suffixes
+                WHERE suffix = ?
+                """, (ext,))
+        rowcount = row.rowcount
+    return rowcount
 
 
 def run_category_flow():
@@ -153,15 +169,21 @@ def run_category_flow():
                 print(e)
             else:
                 if int(choice) == 1:
-                    ext = add(categories)
+                    ext = to_add(categories)
                     if ext == []:
                         continue
                     try:
                         save(ext, conn, categories)
                     except sqlite3.Error as e:
-                        print(e)
+                        print(f"Couldn't save: {e}")
                 elif int(choice) == 2:
-                    delete()
+                    ext = to_delete(categories)
+                    if ext == []:
+                        continue
+                    try:
+                        delete(categories, ext, conn)
+                    except sqlite3.Error as e:
+                        print(f"Couldn't delete: {e}")
 
 
 #Fix return of save
