@@ -1,8 +1,16 @@
 import sqlite3
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent
+from pathlib import Path
+import sys
+
+if getattr(sys, "frozen", False):
+    BASE_DIR = Path(sys.executable).resolve().parent
+else:
+    BASE_DIR = Path(__file__).resolve().parent
+
 database = BASE_DIR / "categories.db"
+
 create_table = [
     """CREATE TABLE IF NOT EXISTS categories(
     id INTEGER PRIMARY KEY,
